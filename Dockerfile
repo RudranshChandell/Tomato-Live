@@ -14,6 +14,7 @@ COPY alembic.ini .
 COPY pytest.ini .
 COPY alembic ./alembic
 COPY app ./app
+COPY scripts ./scripts
 COPY tests ./tests
 
 EXPOSE 8000

@@ -3,7 +3,7 @@
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials
 from redis.asyncio import Redis
@@ -16,6 +16,7 @@ from app.core.errors import AppError
 from app.core.redis import get_redis
 from app.core.security import bearer_scheme, decode_access_token
 from app.models.entities import UserRole
+from app.services.dispatch_service import calculate_surge_multiplier
 from app.services.invariants_service import check_system_invariants
 
 router = APIRouter(tags=["admin"])
@@ -78,3 +79,13 @@ async def get_invariants(
                 message="Admin role is required to inspect system invariants",
             )
     return await check_system_invariants(db)
+
+
+@router.get("/api/dispatch/surge")
+async def get_dispatch_surge(
+    lat: float = Query(..., ge=-90.0, le=90.0),
+    lng: float = Query(..., ge=-180.0, le=180.0),
+    redis_client: Redis = Depends(get_redis),
+) -> dict[str, Any]:
+    """Return live demand/supply surge multiplier for the ~2 km zone bucket."""
+    return await calculate_surge_multiplier(redis_client=redis_client, lat=lat, lng=lng)

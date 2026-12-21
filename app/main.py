@@ -18,6 +18,7 @@ from app.api.support import router as support_router
 from app.core.config import settings
 from app.core.database import async_session_factory, dispose_engine
 from app.core.errors import register_exception_handlers
+from app.core.rate_limit import RateLimitMiddleware
 from app.core.redis import close_redis, init_redis
 from app.workers.dispatch_worker import run_dispatch_worker
 from app.workers.offer_sweeper import run_offer_sweeper
@@ -94,6 +95,7 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
+    app.add_middleware(RateLimitMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],
