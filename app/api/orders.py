@@ -1,23 +1,30 @@
-"""Order API endpoints: idempotent creation, retrieval, and state transitions."""
+"""Order API endpoints: idempotent creation, retrieval, state transitions, and live SSE tracking."""
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, Depends, Header, Request
+from fastapi.responses import JSONResponse, StreamingResponse
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.errors import AppError
 from app.core.redis import get_redis
-from app.core.security import AuthenticatedUser, get_current_user, require_roles
+from app.core.security import (
+    AuthenticatedUser,
+    get_current_user,
+    get_current_user_sse,
+    require_roles,
+)
 from app.models.entities import UserRole
 from app.schemas.order import OrderCreateRequest, OrderResponse, OrderStatusUpdateRequest
 from app.services.order_service import (
+    authorize_order_access,
     create_order_idempotent,
     get_order_for_actor,
     transition_order_status,
 )
+from app.services.tracking_service import stream_order_tracking_events
 
 router = APIRouter(prefix="/api/orders", tags=["orders"])
 
@@ -78,4 +85,30 @@ async def update_order_status(
         target_status=payload.status,
         actor=current_user,
         reason=payload.reason,
+    )
+
+
+@router.get("/{order_id}/track")
+async def track_order_sse(
+    order_id: UUID,
+    request: Request,
+    current_user: AuthenticatedUser = Depends(get_current_user_sse),
+    db: AsyncSession = Depends(get_db),
+    redis_client: Redis = Depends(get_redis),
+) -> StreamingResponse:
+    """Stream initial snapshot, live Pub/Sub events, and 15s heartbeats via SSE."""
+    order = await authorize_order_access(db=db, order_id=order_id, actor=current_user)
+
+    return StreamingResponse(
+        stream_order_tracking_events(
+            order=order,
+            redis_client=redis_client,
+            is_disconnected=request.is_disconnected,
+        ),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
     )

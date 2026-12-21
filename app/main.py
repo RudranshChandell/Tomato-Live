@@ -14,6 +14,7 @@ from app.api.eval import router as eval_router
 from app.api.orders import router as orders_router
 from app.api.payments import router as payments_router
 from app.api.riders import router as riders_router
+from app.api.support import router as support_router
 from app.core.config import settings
 from app.core.database import async_session_factory, dispose_engine
 from app.core.errors import register_exception_handlers
@@ -109,6 +110,7 @@ def create_app() -> FastAPI:
     app.include_router(orders_router)
     app.include_router(riders_router)
     app.include_router(payments_router)
+    app.include_router(support_router)
 
     return app
 

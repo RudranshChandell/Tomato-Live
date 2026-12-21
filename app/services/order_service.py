@@ -249,12 +249,12 @@ async def create_order_idempotent(
     return response_payload, True
 
 
-async def get_order_for_actor(
+async def authorize_order_access(
     db: AsyncSession,
     order_id: UUID,
     actor: AuthenticatedUser,
-) -> dict[str, Any]:
-    """Fetch an order with role/ownership authorization enforcement."""
+) -> Order:
+    """Load an order and enforce role/ownership authorization."""
     order = await db.get(Order, order_id)
     if order is None:
         raise AppError(
@@ -265,19 +265,19 @@ async def get_order_for_actor(
         )
 
     if actor.role == UserRole.ADMIN.value:
-        return serialize_order(order)
+        return order
 
     if actor.role == UserRole.CUSTOMER.value and order.customer_id == actor.id:
-        return serialize_order(order)
+        return order
 
     if actor.role == UserRole.RESTAURANT.value:
         restaurant = await db.get(Restaurant, order.restaurant_id)
         if restaurant is not None and restaurant.owner_user_id == actor.id:
-            return serialize_order(order)
+            return order
 
     if actor.role == UserRole.RIDER.value:
         if order.assigned_rider_id == actor.id:
-            return serialize_order(order)
+            return order
         # Allow a rider holding an active PENDING offer for this order to inspect it.
         pending_offer_stmt = select(DispatchOffer.id).where(
             DispatchOffer.order_id == order.id,
@@ -287,7 +287,7 @@ async def get_order_for_actor(
         )
         pending_offer = (await db.execute(pending_offer_stmt)).scalar_one_or_none()
         if pending_offer is not None:
-            return serialize_order(order)
+            return order
 
     raise AppError(
         status_code=403,
@@ -295,6 +295,16 @@ async def get_order_for_actor(
         message="You are not authorized to view this order",
         details={"order_id": str(order_id)},
     )
+
+
+async def get_order_for_actor(
+    db: AsyncSession,
+    order_id: UUID,
+    actor: AuthenticatedUser,
+) -> dict[str, Any]:
+    """Fetch an order with role/ownership authorization enforcement."""
+    order = await authorize_order_access(db=db, order_id=order_id, actor=actor)
+    return serialize_order(order)
 
 
 async def transition_order_status(
