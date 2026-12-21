@@ -1,7 +1,8 @@
 """FastAPI application entrypoint for Tomato Live."""
 
+import asyncio
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 import logging
 
 from fastapi import FastAPI
@@ -11,9 +12,13 @@ from app.api.admin import router as admin_router
 from app.api.auth import router as auth_router
 from app.api.eval import router as eval_router
 from app.api.orders import router as orders_router
-from app.core.database import dispose_engine
+from app.api.payments import router as payments_router
+from app.api.riders import router as riders_router
+from app.core.config import settings
+from app.core.database import async_session_factory, dispose_engine
 from app.core.errors import register_exception_handlers
 from app.core.redis import close_redis, init_redis
+from app.workers.offline_sweeper import run_offline_sweeper
 
 logging.basicConfig(
     level=logging.INFO,
@@ -26,11 +31,32 @@ logger = logging.getLogger(__name__)
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     """Manage Redis and database connection pool lifecycles."""
     logger.info("Starting Tomato Live API")
-    await init_redis()
+    redis_client = await init_redis()
+    stop_event = asyncio.Event()
+    worker_tasks: list[asyncio.Task[None]] = []
+
+    if settings.RUN_WORKERS_IN_PROCESS:
+        worker_tasks.append(
+            asyncio.create_task(
+                run_offline_sweeper(
+                    redis_client=redis_client,
+                    session_factory=async_session_factory,
+                    stop_event=stop_event,
+                ),
+                name="offline_sweeper",
+            )
+        )
+
     try:
         yield
     finally:
         logger.info("Shutting down Tomato Live API")
+        stop_event.set()
+        for task in worker_tasks:
+            task.cancel()
+        for task in worker_tasks:
+            with suppress(asyncio.CancelledError):
+                await task
         await close_redis()
         await dispose_engine()
 
@@ -61,6 +87,8 @@ def create_app() -> FastAPI:
     app.include_router(auth_router)
     app.include_router(eval_router)
     app.include_router(orders_router)
+    app.include_router(riders_router)
+    app.include_router(payments_router)
 
     return app
 
