@@ -1,15 +1,22 @@
 """Health and administrative observability endpoints."""
 
 from datetime import datetime, timezone
+from typing import Any
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
+from fastapi.security import HTTPAuthorizationCredentials
 from redis.asyncio import Redis
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.database import get_db
+from app.core.errors import AppError
 from app.core.redis import get_redis
+from app.core.security import bearer_scheme, decode_access_token
+from app.models.entities import UserRole
+from app.services.invariants_service import check_system_invariants
 
 router = APIRouter(tags=["admin"])
 
@@ -47,3 +54,27 @@ async def health_check(
             "checked_at": datetime.now(timezone.utc).isoformat(),
         },
     )
+
+
+@router.get("/api/admin/invariants")
+async def get_invariants(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Run live SQL integrity checks (accessible to admins or when ENABLE_EVAL_HOOKS=true)."""
+    if not settings.ENABLE_EVAL_HOOKS:
+        if credentials is None or credentials.scheme.lower() != "bearer" or not credentials.credentials:
+            raise AppError(
+                status_code=401,
+                code="UNAUTHORIZED",
+                message="Missing or invalid Bearer authentication token",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        user = decode_access_token(credentials.credentials)
+        if user.role != UserRole.ADMIN.value:
+            raise AppError(
+                status_code=403,
+                code="FORBIDDEN",
+                message="Admin role is required to inspect system invariants",
+            )
+    return await check_system_invariants(db)

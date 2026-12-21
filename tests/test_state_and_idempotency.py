@@ -2,6 +2,8 @@
 
 import asyncio
 from datetime import datetime, timedelta, timezone
+import json
+import time
 from uuid import UUID, uuid4
 
 from httpx import AsyncClient
@@ -16,10 +18,9 @@ from app.models.entities import (
     Order,
     OrderAssignment,
     OrderEvent,
-    OrderStatus,
-    PaymentStatus,
     Rider,
 )
+from app.services.payment_service import compute_webhook_signature
 from tests.conftest import assert_error_envelope
 
 
@@ -134,12 +135,21 @@ async def test_strict_state_machine_and_capacity_release(
     )
     assert_error_envelope(direct_accept, 409, "PAYMENT_REQUIRED")
 
-    # Simulate verified payment webhook transitioning PLACED -> ACCEPTED (webhook lands in M2)
-    order_row = await db_session.get(Order, order_uuid)
-    assert order_row is not None
-    order_row.status = OrderStatus.ACCEPTED
-    order_row.payment_status = PaymentStatus.SUCCEEDED
-    await db_session.commit()
+    # Accept order via the verified HMAC-SHA256 payment webhook
+    pay_body = json.dumps(
+        {
+            "id": f"evt_{uuid4().hex}",
+            "type": "payment.succeeded",
+            "data": {"object": {"order_id": order_id}},
+        }
+    ).encode("utf-8")
+    sig = compute_webhook_signature(pay_body, timestamp=int(time.time()))
+    pay_resp = await client.post(
+        "/api/payments/webhook",
+        content=pay_body,
+        headers={"Content-Type": "application/json", "X-Signature": sig},
+    )
+    assert pay_resp.status_code == 200
 
     # Customer cannot mark order READY -> 403
     cust_ready = await client.post(
@@ -223,4 +233,4 @@ async def test_strict_state_machine_and_capacity_release(
         select(OrderEvent).where(OrderEvent.order_id == order_uuid).order_by(OrderEvent.id)
     )
     statuses = [ev.to_status for ev in events_result.scalars().all()]
-    assert statuses == ["PLACED", "READY", "PICKED_UP", "DELIVERED"]
+    assert statuses == ["PLACED", "ACCEPTED", "READY", "PICKED_UP", "DELIVERED"]

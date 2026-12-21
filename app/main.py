@@ -18,6 +18,8 @@ from app.core.config import settings
 from app.core.database import async_session_factory, dispose_engine
 from app.core.errors import register_exception_handlers
 from app.core.redis import close_redis, init_redis
+from app.workers.dispatch_worker import run_dispatch_worker
+from app.workers.offer_sweeper import run_offer_sweeper
 from app.workers.offline_sweeper import run_offline_sweeper
 
 logging.basicConfig(
@@ -36,15 +38,33 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     worker_tasks: list[asyncio.Task[None]] = []
 
     if settings.RUN_WORKERS_IN_PROCESS:
-        worker_tasks.append(
-            asyncio.create_task(
-                run_offline_sweeper(
-                    redis_client=redis_client,
-                    session_factory=async_session_factory,
-                    stop_event=stop_event,
+        worker_tasks.extend(
+            [
+                asyncio.create_task(
+                    run_dispatch_worker(
+                        redis_client=redis_client,
+                        session_factory=async_session_factory,
+                        stop_event=stop_event,
+                    ),
+                    name="dispatch_worker",
                 ),
-                name="offline_sweeper",
-            )
+                asyncio.create_task(
+                    run_offer_sweeper(
+                        redis_client=redis_client,
+                        session_factory=async_session_factory,
+                        stop_event=stop_event,
+                    ),
+                    name="offer_sweeper",
+                ),
+                asyncio.create_task(
+                    run_offline_sweeper(
+                        redis_client=redis_client,
+                        session_factory=async_session_factory,
+                        stop_event=stop_event,
+                    ),
+                    name="offline_sweeper",
+                ),
+            ]
         )
 
     try:

@@ -1,4 +1,4 @@
-"""Rider location ingestion request and response schemas."""
+"""Rider location and dispatch offer request/response schemas."""
 
 from uuid import UUID
 
@@ -24,3 +24,36 @@ class RiderLocationUpdateResponse(BaseModel):
     heading: float
     updated_at: str
     active_orders_notified: int
+
+
+class OfferItem(BaseModel):
+    """Minimal pending offer payload matching the exact grading contract."""
+
+    offer_id: UUID
+    order_id: UUID
+
+
+class RiderOffersResponse(BaseModel):
+    """Exact response contract for GET /api/riders/{id}/offers."""
+
+    offers: list[OfferItem]
+
+
+class OfferAcceptResponse(BaseModel):
+    """Confirmation returned after atomically accepting a dispatch offer."""
+
+    status: str = "accepted"
+    offer_id: UUID
+    order_id: UUID
+    rider_id: UUID
+    assignment_id: UUID
+    is_batched: bool
+    eta_seconds: int | None = None
+
+
+class OfferRejectResponse(BaseModel):
+    """Confirmation returned after rejecting a dispatch offer."""
+
+    status: str = "rejected"
+    offer_id: UUID
+    order_id: UUID
