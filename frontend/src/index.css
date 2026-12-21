@@ -1,0 +1,172 @@
+@import "leaflet/dist/leaflet.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    background-color: #06070a;
+    color: #f8fafc;
+    font-family: "Inter", system-ui, sans-serif;
+  }
+}
+
+@layer components {
+  .glass-panel {
+    background: linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.055) 0%,
+      rgba(255, 255, 255, 0.028) 100%
+    );
+    backdrop-filter: blur(28px) saturate(160%);
+    -webkit-backdrop-filter: blur(28px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.14),
+      0 24px 60px rgba(0, 0, 0, 0.52);
+  }
+
+  .glass-panel-hover {
+    @apply glass-panel transition-all duration-300;
+  }
+
+  .glass-panel-hover:hover {
+    border-color: rgba(255, 255, 255, 0.2);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.2),
+      0 24px 64px rgba(0, 0, 0, 0.6),
+      0 0 28px rgba(255, 75, 43, 0.1);
+  }
+
+  .glass-pill {
+    background: rgba(255, 255, 255, 0.05);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  }
+
+  .glass-input {
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  }
+
+  .glass-input:focus {
+    outline: none;
+    border-color: rgba(255, 75, 43, 0.55);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.1),
+      0 0 0 3px rgba(255, 75, 43, 0.15);
+  }
+}
+
+/* Custom dark Leaflet canvas cohesion */
+.leaflet-container {
+  background: transparent !important;
+  font-family: "Inter", system-ui, sans-serif;
+}
+
+.leaflet-tile-pane {
+  opacity: 0.78;
+  filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
+}
+
+.leaflet-control-attribution {
+  background: rgba(6, 7, 10, 0.55) !important;
+  backdrop-filter: blur(12px);
+  color: rgba(255, 255, 255, 0.4) !important;
+  font-size: 10px !important;
+  border-top-left-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-right: none;
+  border-bottom: none;
+}
+
+.leaflet-control-attribution a {
+  color: rgba(6, 182, 212, 0.7) !important;
+}
+
+.leaflet-control-zoom {
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 14px !important;
+  overflow: hidden;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45) !important;
+}
+
+.leaflet-control-zoom a {
+  background: rgba(12, 14, 20, 0.72) !important;
+  backdrop-filter: blur(16px);
+  color: rgba(255, 255, 255, 0.85) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+.leaflet-control-zoom a:hover {
+  background: rgba(255, 75, 43, 0.25) !important;
+  color: #ffffff !important;
+}
+
+.leaflet-tooltip.tomato-tooltip {
+  background: rgba(10, 12, 18, 0.88);
+  backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f8fafc;
+  border-radius: 12px;
+  padding: 6px 10px;
+  font-size: 11px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+}
+
+.leaflet-tooltip.tomato-tooltip::before {
+  display: none;
+}
+
+/* Flowing delivery route stroke */
+@keyframes dash-flow {
+  0% {
+    stroke-dashoffset: 36;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes marker-pulse {
+  0% {
+    transform: scale(0.8);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(2.5);
+    opacity: 0;
+  }
+}
+
+path.route-animated {
+  stroke-dasharray: 8 10;
+  animation: dash-flow 1.2s linear infinite;
+}
+
+/* Ultra-thin frosted scrollbars */
+.custom-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.custom-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 9999px;
+}
+
+.custom-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
