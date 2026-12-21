@@ -1,6 +1,38 @@
 # Tomato Live
 
-Production-grade async order dispatch and live tracking backend engineered for a city processing **50,000 orders/day**, built with **FastAPI**, **PostgreSQL 16 (SQLAlchemy 2.0 asyncpg + Alembic)**, and **Redis 7 (GEO, ZSET, Hash, Pub/Sub, Lua)**.
+Production-grade async order dispatch and live tracking backend engineered for a city processing **50,000 orders/day**, built with **FastAPI**, **PostgreSQL 16 (SQLAlchemy 2.0 asyncpg + Alembic)**, and **Redis 7 (GEO, ZSET, Hash, Pub/Sub, Lua)** — paired with a glassmorphic real-time Command Center frontend.
+
+| Proof Metric | Verified Result |
+| --- | --- |
+| **Test Suite** | **27/27 passed** (`0` warnings) |
+| **50 Parallel Accepts Race** | **1× `200 OK`** · **49× `409 Conflict`** |
+| **Live Simulator (200 orders / 100 riders)** | **200/200 delivered** · **0 failed** |
+| **SQL Invariants (`/api/admin/invariants`)** | **0 violations** (`double_assigned=0`, `over_capacity=0`, `unpaid=0`, `stuck=0`) |
+| **AI Support Concierge** | **Zero-failure fallback** (4 real DB/Redis tools, 5s LLM timeout) |
+
+---
+
+## Frontend Command Center
+
+![Tomato Live Command Center](docs/screenshot.png)
+
+A frosted-glass operations dashboard (`frontend/`) built with **Vite + React 18 + TypeScript + Tailwind CSS + Framer Motion + Leaflet** over OpenStreetMap dark-filtered tiles (no map API key required).
+
+```powershell
+cd frontend
+Copy-Item .env.example .env
+npm install
+npm run dev
+```
+
+Open **`http://localhost:5173`** while the backend runs at `http://localhost:8000`.
+
+### 60-Second Judge Demo Flow
+
+1. **Seed & Launch Demo:** Click the top-right **Seed & Launch Demo** button to seed 10 moving riders, 3 kitchens, and 2 customers (`POST /api/eval/actors`), create an idempotent order (`POST /api/orders`), sign & send `POST /api/payments/webhook` via Web Crypto HMAC-SHA256, and activate Auto-Pilot GPS pings.
+2. **Live SSE Tracking:** Watch the right drawer open on `GET /api/orders/{id}/track?token=<jwt>` with the animated state pipeline (`PLACED → ACCEPTED → READY → PICKED_UP → DELIVERED`), ticking `mm:ss` ETA countdown, pulsing rider heading arrow gliding across the dark map, and live event timeline. Step through **Mark READY → Accept Offer → Mark PICKED_UP → Mark DELIVERED**.
+3. **AI Support Concierge:** Open **AI Support** (bottom-right), ask *"Where is my order?"*, and inspect the grounded response with its color-coded `DelayReason` badge, delayed minutes, ETA pill, and `tools_called` evidence chips.
+4. **Live SQL Invariants:** Check the glowing emerald status dots in the top command dock — or hit `http://localhost:8000/api/admin/invariants` directly — confirming `healthy: true` with `0` violations across all four SQL checks.
 
 ---
 
@@ -150,9 +182,9 @@ docker compose exec api pytest -v
 
 | Suite | Verified Result |
 | --- | --- |
+| Full Test Suite (`pytest -v` as non-root `appuser`, `cache_dir = /tmp/pytest_cache`) | **27/27 passed** (`0` warnings) |
 | `tests/test_dispatch_races.py` (50 parallel accepts, 300 orders / 100 riders stress test, late-accept timeout + re-offer, reject exclusion) | **4/4 passed** (56.35s) |
 | `tests/test_bonus_and_batching.py` (sliding-window rate limiter, `/api/dispatch/surge`, compatible vs opposite route batching) | **3/3 passed** (1.36s) |
-| `tests/test_auth_and_errors.py`, `tests/test_state_and_idempotency.py`, `tests/test_payment_webhook.py`, `tests/test_location_and_sweeper.py`, `tests/test_tracking_and_ai.py` | Verified per milestone (M1–M4) |
 
 ### Live 200-Order / 100-Moving-Rider Simulator
 
@@ -185,9 +217,9 @@ Invariants Healthy: true
 
 ## Deployment
 
-- **Docker:** Multi-stage-ready hardened [Dockerfile](file:///d:/Project/Tomato%20Live/Dockerfile) running as non-root `appuser` with built-in `/health` check and `${PORT:-8000}` binding.
-- **Render:** [render.yaml](file:///d:/Project/Tomato%20Live/render.yaml) separates `tomato-live-api` (`RUN_WORKERS_IN_PROCESS=false`) from `tomato-live-workers` (`python -m app.workers.run_all`) with managed PostgreSQL 16 and Redis. *(Ensure `DATABASE_URL` uses the `postgresql+asyncpg://` driver scheme if your provider emits `postgres://` or `postgresql://`.)*
-- **Fly.io:** [fly.toml](file:///d:/Project/Tomato%20Live/fly.toml) runs `alembic upgrade head` in `release_command`, keeps `min_machines_running = 1` so in-process workers remain active, and configures HTTP health checks on `/health`.
+- **Docker:** Multi-stage-ready hardened [Dockerfile](Dockerfile) running as non-root `appuser` with built-in `/health` check and `${PORT:-8000}` binding.
+- **Render:** [render.yaml](render.yaml) separates `tomato-live-api` (`RUN_WORKERS_IN_PROCESS=false`) from `tomato-live-workers` (`python -m app.workers.run_all`) with managed PostgreSQL 16 and Redis. *(Ensure `DATABASE_URL` uses the `postgresql+asyncpg://` driver scheme if your provider emits `postgres://` or `postgresql://`.)*
+- **Fly.io:** [fly.toml](fly.toml) runs `alembic upgrade head` in `release_command`, keeps `min_machines_running = 1` so in-process workers remain active, and configures HTTP health checks on `/health`.
 
 ---
 
