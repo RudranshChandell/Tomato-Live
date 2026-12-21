@@ -1,0 +1,45 @@
+app = "tomato-live"
+primary_region = "bom"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[deploy]
+  release_command = "alembic upgrade head"
+
+[env]
+  PORT = "8000"
+  JWT_EXPIRE_MINUTES = "1440"
+  ENABLE_EVAL_HOOKS = "false"
+  RUN_WORKERS_IN_PROCESS = "true"
+  OFFER_TIMEOUT_SECONDS = "30"
+  RIDER_OFFLINE_SECONDS = "60"
+  RATE_LIMIT_ENABLED = "true"
+  RATE_LIMIT_DEFAULT_PER_MIN = "300"
+  RATE_LIMIT_LOCATION_PER_MIN = "1200"
+  LLM_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
+  LLM_MODEL = "gemini-2.5-flash"
+
+[http_service]
+  internal_port = 8000
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [http_service.concurrency]
+    type = "requests"
+    hard_limit = 500
+    soft_limit = 250
+
+  [[http_service.checks]]
+    grace_period = "15s"
+    interval = "15s"
+    timeout = "5s"
+    method = "GET"
+    path = "/health"
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus = 2
+  memory_mb = 1024

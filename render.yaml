@@ -1,0 +1,73 @@
+services:
+  - type: web
+    name: tomato-live-api
+    runtime: docker
+    plan: starter
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: tomato-live-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: redis
+          name: tomato-live-redis
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRE_MINUTES
+        value: "1440"
+      - key: PAYMENT_WEBHOOK_SECRET
+        sync: false
+      - key: ENABLE_EVAL_HOOKS
+        value: "false"
+      - key: RUN_WORKERS_IN_PROCESS
+        value: "false"
+      - key: OFFER_TIMEOUT_SECONDS
+        value: "30"
+      - key: RIDER_OFFLINE_SECONDS
+        value: "60"
+      - key: RATE_LIMIT_ENABLED
+        value: "true"
+      - key: RATE_LIMIT_DEFAULT_PER_MIN
+        value: "300"
+      - key: RATE_LIMIT_LOCATION_PER_MIN
+        value: "1200"
+      - key: LLM_API_KEY
+        sync: false
+      - key: LLM_BASE_URL
+        value: https://generativelanguage.googleapis.com/v1beta/openai
+      - key: LLM_MODEL
+        value: gemini-2.5-flash
+
+  - type: worker
+    name: tomato-live-workers
+    runtime: docker
+    plan: starter
+    dockerCommand: python -m app.workers.run_all
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: tomato-live-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: redis
+          name: tomato-live-redis
+          property: connectionString
+      - key: OFFER_TIMEOUT_SECONDS
+        value: "30"
+      - key: RIDER_OFFLINE_SECONDS
+        value: "60"
+
+  - type: redis
+    name: tomato-live-redis
+    plan: starter
+    ipAllowList: []
+
+databases:
+  - name: tomato-live-db
+    databaseName: tomato
+    plan: starter
+    postgresMajorVersion: "16"
