@@ -12,6 +12,30 @@ Production-grade async order dispatch and live tracking backend engineered for a
 
 ---
 
+## Live Demo
+
+- **Frontend (Command Center):** https://tomato-live-pi.vercel.app/
+- **Backend API (Render):** https://tomato-api-sltg.onrender.com/
+- **Interactive API Docs (Swagger):** https://tomato-api-sltg.onrender.com/docs
+- **Health Check:** https://tomato-api-sltg.onrender.com/health
+- **Live SQL Invariants:** https://tomato-api-sltg.onrender.com/api/admin/invariants
+
+> **Note:** The backend runs on Render's free tier, so the first request after inactivity may take ~50 seconds to wake up.
+
+### Verified Live End-to-End Check
+
+| Check | Result |
+| --- | --- |
+| `GET /health` | `200` — `postgres: ok`, `redis: ok` |
+| `GET /docs` (Swagger UI) | `200` — OpenAPI 3.1 UI loaded cleanly |
+| `GET /api/admin/invariants` (pre- & post-demo) | `200` — `healthy: true`, `0` violations |
+| CORS & Console (Vercel → Render) | `0` console, CORS, or mixed-content errors |
+| Seed & Launch Demo + SSE Live Tracking | `SSE LIVE` active (`initial_snapshot`, `offer_created`, `rider_assigned`, live `location_update` pings) |
+| Lifecycle (`READY → PICKED_UP → DELIVERED`) | All transitions `200`; capacity released on delivery |
+| AI Support (`POST /api/support/ask`) | `200` — grounded `DELIVERED` answer with all 4 `tools_called` |
+
+---
+
 ## Frontend Command Center
 
 ![Tomato Live Command Center](docs/screenshot.png)
