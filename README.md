@@ -34,6 +34,51 @@ Production-grade async order dispatch and live tracking backend engineered for a
 | Lifecycle (`READY → PICKED_UP → DELIVERED`) | All transitions `200`; capacity released on delivery |
 | AI Support (`POST /api/support/ask`) | `200` — grounded `DELIVERED` answer with all 4 `tools_called` |
 
+### 5-Minute Curl Verification Script
+
+```bash
+# 1. Backend health check (PostgreSQL + Redis)
+curl -s https://tomato-api-sltg.onrender.com/health | jq .
+# Expected:
+# {
+#   "status": "ok",
+#   "checks": { "postgres": "ok", "redis": "ok" },
+#   "checked_at": "2026-12-23T05:20:56.561220+00:00"
+# }
+
+# 2. Live SQL invariant checks (zero violations expected)
+curl -s https://tomato-api-sltg.onrender.com/api/admin/invariants | jq .
+# Expected:
+# {
+#   "healthy": true,
+#   "checks": {
+#     "double_assigned_orders": 0,
+#     "over_capacity_riders": 0,
+#     "unpaid_accepted_orders": 0,
+#     "stuck_expired_offers": 0
+#   },
+#   "checked_at": "2026-12-23T05:24:40.715808+00:00"
+# }
+
+# 3. Read-only live operational metrics
+curl -s https://tomato-api-sltg.onrender.com/api/admin/metrics | jq .
+# Expected:
+# {
+#   "orders_by_status": {
+#     "PLACED": 0,
+#     "ACCEPTED": 0,
+#     "READY": 0,
+#     "PICKED_UP": 0,
+#     "DELIVERED": 1,
+#     "CANCELLED": 0
+#   },
+#   "riders_online": 10,
+#   "pending_offers": 0,
+#   "active_assignments": 0,
+#   "timestamp": "2026-12-23T05:25:00.000000+00:00"
+# }
+```
+
 ---
 
 ## Frontend Command Center
@@ -255,3 +300,4 @@ Invariants Healthy: true
 | Core Services & Workers | Implemented idempotency, HMAC webhook verification, Redis GEO pipeline, Lua dispatch pop, atomic accept, sweepers, SSE, AI support, rate limiter | Executed all milestone pytest suites inside Docker and verified zero invariant violations |
 | Race Test Hardening | Diagnosed shared Redis/Postgres interference from live background workers and isolated each test into `>= 85 km`-separated cells | Rebuilt Docker image and verified `test_dispatch_races.py` (4/4 passed in 56.35s) |
 | Load Simulation & Docs | Authored `scripts/simulate.py`, deployment manifests (`render.yaml`, `fly.toml`, non-root `Dockerfile`), `README.md`, and `ARCHITECTURE.md` | Executed live 200-order / 100-rider simulation (`200/200` delivered, `0` failed, all invariants `0`) |
+| Live Verification & Metrics | Audited deployed Render/Vercel stack (`openapi.json`, CORS, SSE, lifecycle, AI tools) and added read-only `GET /api/admin/metrics` + pytest coverage | Confirmed `17/17` required endpoints, `0` invariant violations pre-/post-demo, and grounded AI support responses live |

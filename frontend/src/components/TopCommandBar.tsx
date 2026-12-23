@@ -54,7 +54,7 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({
       initial={{ y: -24, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
       transition={{ type: "spring", stiffness: 220, damping: 24 }}
-      className="pointer-events-auto glass-panel mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-3 rounded-3xl px-4 py-2.5 sm:px-5"
+      className="pointer-events-auto glass-panel mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-3 rounded-3xl px-4 py-2.5 sm:px-5 lg:flex-nowrap"
     >
       {/* Brand + Backend Health */}
       <div className="flex items-center gap-3">
@@ -90,7 +90,7 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({
       </div>
 
       {/* Invariants Status Dock */}
-      <div className="hidden items-center gap-2 lg:flex">
+      <div className="hidden shrink-0 items-center gap-2 lg:flex">
         <div className="glass-pill flex items-center gap-2 rounded-2xl px-3 py-1.5">
           {invariants ? (
             allHealthy ? (
@@ -143,7 +143,7 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({
       </div>
 
       {/* Surge Gauge + One-Click Demo CTA */}
-      <div className="flex items-center gap-2.5">
+      <div className="flex shrink-0 items-center gap-2.5">
         <SurgeGauge surge={surge} />
 
         <motion.button

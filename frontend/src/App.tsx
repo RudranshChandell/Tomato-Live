@@ -769,7 +769,7 @@ export default function App() {
             initial={{ opacity: 0, y: 24, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 18, scale: 0.96 }}
-            className={`glass-panel pointer-events-auto fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2.5 rounded-2xl px-4 py-2.5 text-xs font-medium shadow-2xl ${
+            className={`glass-panel pointer-events-auto fixed top-[84px] left-1/2 z-50 flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-2.5 rounded-2xl px-4 py-2 text-xs font-medium shadow-2xl sm:max-w-[560px] ${
               toast.kind === "success"
                 ? "border-emerald-400/35 text-emerald-100"
                 : "border-rose-400/40 text-rose-100"

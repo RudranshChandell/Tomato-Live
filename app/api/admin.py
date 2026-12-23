@@ -17,7 +17,7 @@ from app.core.redis import get_redis
 from app.core.security import bearer_scheme, decode_access_token
 from app.models.entities import UserRole
 from app.services.dispatch_service import calculate_surge_multiplier
-from app.services.invariants_service import check_system_invariants
+from app.services.invariants_service import check_system_invariants, get_system_metrics
 
 router = APIRouter(tags=["admin"])
 
@@ -57,28 +57,48 @@ async def health_check(
     )
 
 
+def _authorize_admin_or_eval(
+    credentials: HTTPAuthorizationCredentials | None,
+    resource_label: str,
+) -> None:
+    """Allow access when ENABLE_EVAL_HOOKS=true or caller presents an admin JWT."""
+    if settings.ENABLE_EVAL_HOOKS:
+        return
+    if credentials is None or credentials.scheme.lower() != "bearer" or not credentials.credentials:
+        raise AppError(
+            status_code=401,
+            code="UNAUTHORIZED",
+            message="Missing or invalid Bearer authentication token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    user = decode_access_token(credentials.credentials)
+    if user.role != UserRole.ADMIN.value:
+        raise AppError(
+            status_code=403,
+            code="FORBIDDEN",
+            message=f"Admin role is required to inspect {resource_label}",
+        )
+
+
 @router.get("/api/admin/invariants")
 async def get_invariants(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     """Run live SQL integrity checks (accessible to admins or when ENABLE_EVAL_HOOKS=true)."""
-    if not settings.ENABLE_EVAL_HOOKS:
-        if credentials is None or credentials.scheme.lower() != "bearer" or not credentials.credentials:
-            raise AppError(
-                status_code=401,
-                code="UNAUTHORIZED",
-                message="Missing or invalid Bearer authentication token",
-                headers={"WWW-Authenticate": "Bearer"},
-            )
-        user = decode_access_token(credentials.credentials)
-        if user.role != UserRole.ADMIN.value:
-            raise AppError(
-                status_code=403,
-                code="FORBIDDEN",
-                message="Admin role is required to inspect system invariants",
-            )
+    _authorize_admin_or_eval(credentials, "system invariants")
     return await check_system_invariants(db)
+
+
+@router.get("/api/admin/metrics")
+async def get_metrics(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: AsyncSession = Depends(get_db),
+    redis_client: Redis = Depends(get_redis),
+) -> dict[str, Any]:
+    """Return read-only live operational metrics (admin or ENABLE_EVAL_HOOKS=true)."""
+    _authorize_admin_or_eval(credentials, "system metrics")
+    return await get_system_metrics(db=db, redis_client=redis_client)
 
 
 @router.get("/api/dispatch/surge")
